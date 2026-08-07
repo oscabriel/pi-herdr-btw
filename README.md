@@ -34,6 +34,7 @@ pi install /absolute/path/to/pi-herdr-btw
 ```text
 /btw                              open an empty side pane
 /btw <question...>                open a side pane with a draft question
+/btw --down [question...]         open this side pane below without changing config
 /btw ask <question...>            escape hatch for questions starting with a reserved word
 /btw config [...]                 show or change defaults
 /btw merge <prompt...>            fold this side thread into the parent and continue with the prompt

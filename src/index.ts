@@ -528,7 +528,7 @@ export async function registerBtwExtension(
 					thinkingLevel: config.thinking ?? thinkingLevel,
 					toolMode: config.tools,
 					activeTools,
-					split: config.split,
+					split: route.split ?? config.split,
 					// Auto-submitted drafts go through pi's initial-message path
 					// (processed after initial render) to avoid the double-paint
 					// startup race; only this sentinel hits argv, never the question.

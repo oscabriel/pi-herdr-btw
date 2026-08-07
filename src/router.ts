@@ -1,6 +1,6 @@
 export type BtwRoute =
-	| { kind: "open" }
-	| { kind: "ask"; question: string }
+	| { kind: "open"; split?: "down" }
+	| { kind: "ask"; question: string; split?: "down" }
 	| { kind: "config"; args: string }
 	| { kind: "merge"; text: string }
 	| { kind: "help" };
@@ -8,6 +8,7 @@ export type BtwRoute =
 export const HELP_TEXT = `/btw usage:
 /btw                        open an empty side pane
 /btw <question...>          open a side pane with a draft question
+/btw --down [question...]   open this side pane below without changing config
 /btw ask <question...>      explicit form for questions starting with a reserved word
 /btw config [...]           show or change defaults (auto-submit, model, thinking, tools, split, reset)
 /btw merge <prompt...>      fold this side thread into the parent and continue with the prompt
@@ -28,6 +29,10 @@ export function parseBtwCommand(input: string): BtwRoute {
 	const rest = spaceIndex === -1 ? "" : trimmed.slice(spaceIndex).trim();
 
 	switch (first) {
+		case "--down":
+			return rest
+				? { kind: "ask", question: rest, split: "down" }
+				: { kind: "open", split: "down" };
 		case "ask":
 			return rest ? { kind: "ask", question: rest } : { kind: "open" };
 		case "config":
