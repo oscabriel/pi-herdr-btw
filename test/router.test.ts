@@ -38,8 +38,17 @@ test("/btw ask is the escape hatch for reserved words", () => {
 	assert.deepEqual(parseBtwCommand("ask"), { kind: "open" });
 });
 
+test("--down overrides the split for one side pane", () => {
+	assert.deepEqual(parseBtwCommand("--down"), { kind: "open", split: "down" });
+	assert.deepEqual(parseBtwCommand("--down inspect this"), {
+		kind: "ask",
+		question: "inspect this",
+		split: "down",
+	});
+});
+
 test("help text covers the full grammar", () => {
-	for (const token of ["ask", "config", "merge", "help"]) {
+	for (const token of ["--down", "ask", "config", "merge", "help"]) {
 		assert.match(HELP_TEXT, new RegExp(`/btw ${token}`));
 	}
 });

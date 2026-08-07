@@ -45,6 +45,8 @@ const CHILD_PAYLOAD_ENV = "PI_HERDR_BTW_PAYLOAD";
 const MERGE_POLL_INTERVAL_MS = 3_000;
 const ACK_POLL_INTERVAL_MS = 2_000;
 const ACK_POLL_TIMEOUT_MS = 10 * 60 * 1000;
+const AGENT_START_RETRY_INTERVAL_MS = 50;
+const AGENT_START_MAX_RETRIES = 20;
 
 export type ContextStorePort = Pick<
 	ContextStore,
@@ -528,7 +530,7 @@ export async function registerBtwExtension(
 					thinkingLevel: config.thinking ?? thinkingLevel,
 					toolMode: config.tools,
 					activeTools,
-					split: config.split,
+					split: route.split ?? config.split,
 					// Auto-submitted drafts go through pi's initial-message path
 					// (processed after initial render) to avoid the double-paint
 					// startup race; only this sentinel hits argv, never the question.
@@ -569,9 +571,19 @@ export async function registerBtwExtension(
 				}
 
 				// Step 2: adopt pi into the new pane; herdr waits for readiness.
-				const result = await pi.exec("herdr", buildAgentStartArgs(launchOptions, paneId), {
+				let result = await pi.exec("herdr", buildAgentStartArgs(launchOptions, paneId), {
 					timeout: 45_000,
 				});
+				for (let retry = 0; retry < AGENT_START_MAX_RETRIES; retry += 1) {
+					if (result.killed || result.code === 0) break;
+					const error = safeErrorText(result.stdout, result.stderr);
+					if (!error.includes("not an available shell")) break;
+
+					await new Promise((resolve) => setTimeout(resolve, AGENT_START_RETRY_INTERVAL_MS));
+					result = await pi.exec("herdr", buildAgentStartArgs(launchOptions, paneId), {
+						timeout: 45_000,
+					});
+				}
 				const outcome = classifyLaunchResult(result);
 				if (outcome === "success") {
 					ensurePolling();

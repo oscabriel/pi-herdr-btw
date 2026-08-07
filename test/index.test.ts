@@ -328,6 +328,25 @@ test("parent command routes ask, help, and unknown words by exact first word", a
 	});
 });
 
+test("--down overrides the split for one launch without changing config", async () => {
+	await withParentEnvironment(async () => {
+		const store = new FakeStore();
+		const harness = await createHarness(store, herdrExec());
+		const ctx = createCommandContext();
+
+		await harness.commands.get("btw")?.handler("--down inspect this", ctx);
+		harness.cleanup();
+
+		assert.equal(store.created.at(-1)?.draftQuestion, "inspect this");
+		const splitArgs = harness.execCalls[0]?.args ?? [];
+		assert.deepEqual(splitArgs.slice(splitArgs.indexOf("--direction"), splitArgs.indexOf("--direction") + 2), [
+			"--direction",
+			"down",
+		]);
+		assert.equal(harness.configStore.config.split, "right");
+	});
+});
+
 test("config routes before Herdr and model launch checks", async () => {
 	const previous = { payload: process.env.PI_HERDR_BTW_PAYLOAD, herdr: process.env.HERDR_ENV };
 	delete process.env.PI_HERDR_BTW_PAYLOAD;
@@ -412,6 +431,30 @@ test("parent command closes the split pane and removes payload when agent start 
 			message: "/btw failed: pi not found",
 			type: "error",
 		});
+	});
+});
+
+test("parent command retries agent start while the new pane shell is unavailable", async () => {
+	await withParentEnvironment(async () => {
+		const store = new FakeStore();
+		let startAttempts = 0;
+		const harness = await createHarness(store, async (_command, args) => {
+			if (args[0] === "pane" && args[1] === "split") {
+				return { code: 0, stdout: PANE_SPLIT_STDOUT, stderr: "" };
+			}
+			startAttempts += 1;
+			return startAttempts === 1
+				? { code: 1, stdout: "", stderr: "agent target pane w1:p9 is not an available shell" }
+				: { code: 0, stdout: "ok", stderr: "" };
+		});
+		const ctx = createCommandContext();
+
+		await harness.commands.get("btw")?.handler("question", ctx);
+		harness.cleanup();
+
+		assert.equal(startAttempts, 2);
+		assert.deepEqual(store.removed, []);
+		assert.equal(harness.execCalls.some((call) => call.args[0] === "pane" && call.args[1] === "close"), false);
 	});
 });
 
