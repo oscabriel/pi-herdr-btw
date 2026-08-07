@@ -434,6 +434,30 @@ test("parent command closes the split pane and removes payload when agent start 
 	});
 });
 
+test("parent command retries agent start while the new pane shell is unavailable", async () => {
+	await withParentEnvironment(async () => {
+		const store = new FakeStore();
+		let startAttempts = 0;
+		const harness = await createHarness(store, async (_command, args) => {
+			if (args[0] === "pane" && args[1] === "split") {
+				return { code: 0, stdout: PANE_SPLIT_STDOUT, stderr: "" };
+			}
+			startAttempts += 1;
+			return startAttempts === 1
+				? { code: 1, stdout: "", stderr: "agent target pane w1:p9 is not an available shell" }
+				: { code: 0, stdout: "ok", stderr: "" };
+		});
+		const ctx = createCommandContext();
+
+		await harness.commands.get("btw")?.handler("question", ctx);
+		harness.cleanup();
+
+		assert.equal(startAttempts, 2);
+		assert.deepEqual(store.removed, []);
+		assert.equal(harness.execCalls.some((call) => call.args[0] === "pane" && call.args[1] === "close"), false);
+	});
+});
+
 test("parent command removes payload when pane split output has no pane ID", async () => {
 	await withParentEnvironment(async () => {
 		const store = new FakeStore();
