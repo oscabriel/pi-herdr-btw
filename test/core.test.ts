@@ -5,12 +5,12 @@ import {
 	buildAgentStartArgs,
 	buildContextDocument,
 	buildNativeBridgeMessage,
-	buildPaneSplitArgs,
+	buildPaneCreateArgs,
 	buildParentContextMessage,
 	classifyLaunchResult,
 	createPayload,
 	isBtwPayload,
-	parsePaneSplitPaneId,
+	parseCreatedPaneId,
 	safeErrorText,
 } from "../src/core.ts";
 import { fixturePayloadOptions } from "./fixtures.ts";
@@ -43,8 +43,8 @@ test("buildParentContextMessage creates one reference user message", () => {
 	]);
 });
 
-test("buildPaneSplitArgs splits the parent pane with cwd and payload env only", () => {
-	const args = buildPaneSplitArgs({
+test("buildPaneCreateArgs splits the parent pane with cwd and payload env only", () => {
+	const args = buildPaneCreateArgs({
 		paneName: "btw-abc123",
 		cwd: "/tmp/project with spaces",
 		parentPaneId: "w1:p1",
@@ -72,8 +72,8 @@ test("buildPaneSplitArgs splits the parent pane with cwd and payload env only", 
 	assert.equal(args.some((arg) => arg.includes("secret question")), false);
 });
 
-test("buildPaneSplitArgs falls back to the current pane without a parent pane ID", () => {
-	const args = buildPaneSplitArgs({
+test("buildPaneCreateArgs falls back to the current pane without a parent pane ID", () => {
+	const args = buildPaneCreateArgs({
 		paneName: "btw-abc123",
 		cwd: "/tmp/project",
 		payloadPath: "/tmp/payload.json",
@@ -91,15 +91,46 @@ test("buildPaneSplitArgs falls back to the current pane without a parent pane ID
 	]);
 });
 
-test("parsePaneSplitPaneId reads the pane ID from pane split JSON output", () => {
-	const stdout = JSON.stringify({
+test("buildPaneCreateArgs creates a tab in the parent workspace", () => {
+	const args = buildPaneCreateArgs({
+		paneName: "btw-abc123",
+		cwd: "/tmp/project",
+		parentPaneId: "w1:p1",
+		parentWorkspaceId: "w1",
+		payloadPath: "/tmp/payload.json",
+		model: "provider/model",
+		thinkingLevel: "off",
+		toolMode: "none",
+		activeTools: [],
+		split: "tab",
+	});
+	assert.deepEqual(args, [
+		"tab",
+		"create",
+		"--workspace",
+		"w1",
+		"--cwd",
+		"/tmp/project",
+		"--env",
+		"PI_HERDR_BTW_PAYLOAD=/tmp/payload.json",
+		"--focus",
+	]);
+});
+
+test("parseCreatedPaneId reads pane split and tab root pane JSON output", () => {
+	const splitStdout = JSON.stringify({
 		id: "cli:pane:split",
 		result: { pane: { pane_id: "w29:p2", tab_id: "w29:t1" }, type: "pane_info" },
 	});
-	assert.equal(parsePaneSplitPaneId(stdout), "w29:p2");
-	assert.equal(parsePaneSplitPaneId("not json"), null);
-	assert.equal(parsePaneSplitPaneId("{}"), null);
-	assert.equal(parsePaneSplitPaneId(JSON.stringify({ result: { pane: { pane_id: "" } } })), null);
+	const tabStdout = JSON.stringify({
+		id: "cli:tab:create",
+		result: { root_pane: { pane_id: "w29:p3", tab_id: "w29:t2" }, type: "tab_created" },
+	});
+	assert.equal(parseCreatedPaneId(splitStdout), "w29:p2");
+	assert.equal(parseCreatedPaneId(tabStdout), "w29:p3");
+	assert.equal(parseCreatedPaneId("not json"), null);
+	assert.equal(parseCreatedPaneId("{}"), null);
+	assert.equal(parseCreatedPaneId(JSON.stringify({ result: { pane: { pane_id: "" } } })), null);
 });
 
 test("buildAgentStartArgs adopts pi into the split pane with launch flags", () => {
@@ -192,6 +223,7 @@ test("payload creation and validation are versioned", () => {
 	assert.equal(isBtwPayload({ ...payload, draftQuestion: null }), false);
 	assert.equal(isBtwPayload({ ...payload, capability: "short" }), false);
 	assert.equal(isBtwPayload({ ...payload, messages: [{ notRole: true }] }), false);
+	assert.equal(isBtwPayload({ ...payload, config: { ...payload.config, split: "tab" } }), true);
 	assert.equal(isBtwPayload({ ...payload, config: { ...payload.config, tools: "write-only" } }), false);
 });
 

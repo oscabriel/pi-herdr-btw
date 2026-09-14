@@ -34,12 +34,23 @@ const PANE_SPLIT_STDOUT = JSON.stringify({
 	id: "cli:pane:split",
 	result: { pane: { pane_id: "w1:p9", tab_id: "w1:t1", workspace_id: "w1" }, type: "pane_info" },
 });
+const TAB_CREATE_STDOUT = JSON.stringify({
+	id: "cli:tab:create",
+	result: {
+		tab: { tab_id: "w1:t2", workspace_id: "w1" },
+		root_pane: { pane_id: "w1:p9", tab_id: "w1:t2", workspace_id: "w1" },
+		type: "tab_created",
+	},
+});
 
-/** Herdr exec stub: pane split succeeds with a pane ID; agent start uses the given result. */
+/** Herdr exec stub: pane or tab creation succeeds; agent start uses the given result. */
 function herdrExec(agentStart: ExecResult = { code: 0, stdout: "ok", stderr: "" }) {
 	return async (_command: string, args: string[]): Promise<ExecResult> => {
 		if (args[0] === "pane" && args[1] === "split") {
 			return { code: 0, stdout: PANE_SPLIT_STDOUT, stderr: "" };
+		}
+		if (args[0] === "tab" && args[1] === "create") {
+			return { code: 0, stdout: TAB_CREATE_STDOUT, stderr: "" };
 		}
 		return agentStart;
 	};
@@ -451,7 +462,7 @@ test("parent command retains payload for an ambiguous killed launch", async () =
 	});
 });
 
-test("parent command applies configured model, thinking, tools, and split", async () => {
+test("parent command applies configured model, thinking, tools, and placement", async () => {
 	await withParentEnvironment(async () => {
 		const store = new FakeStore();
 		const configStore = new FakeConfigStore();
@@ -460,7 +471,7 @@ test("parent command applies configured model, thinking, tools, and split", asyn
 			model: "anthropic/claude-haiku",
 			thinking: "low",
 			tools: "none",
-			split: "down",
+			split: "tab",
 		};
 		const harness = await createHarness(store, herdrExec(), configStore);
 		await harness.commands.get("btw")?.handler("question", createCommandContext());
@@ -469,10 +480,7 @@ test("parent command applies configured model, thinking, tools, and split", asyn
 		assert.deepEqual(store.created[0]?.config, configStore.config);
 		const splitArgs = harness.execCalls[0]?.args ?? [];
 		const args = harness.execCalls[1]?.args ?? [];
-		assert.deepEqual(
-			splitArgs.slice(splitArgs.indexOf("--direction"), splitArgs.indexOf("--direction") + 2),
-			["--direction", "down"],
-		);
+		assert.deepEqual(splitArgs.slice(0, 4), ["tab", "create", "--workspace", "w1"]);
 		assert.deepEqual(args.slice(args.indexOf("--model"), args.indexOf("--model") + 2), [
 			"--model",
 			"anthropic/claude-haiku",

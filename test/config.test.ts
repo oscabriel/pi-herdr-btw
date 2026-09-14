@@ -17,14 +17,14 @@ test("config commands expose a small validated settings interface", () => {
 	config = applyConfigCommand(config, "model anthropic/claude-sonnet").config;
 	config = applyConfigCommand(config, "thinking xhigh").config;
 	config = applyConfigCommand(config, "tools read-only").config;
-	config = applyConfigCommand(config, "split down").config;
+	config = applyConfigCommand(config, "split tab").config;
 
 	assert.deepEqual(config, {
 		autoSubmit: true,
 		model: "anthropic/claude-sonnet",
 		thinking: "xhigh",
 		tools: "read-only",
-		split: "down",
+		split: "tab",
 	});
 	assert.match(formatConfig(config), /auto-submit: on/);
 	assert.deepEqual(applyConfigCommand(config, "reset").config, DEFAULT_CONFIG);
@@ -35,6 +35,7 @@ test("config commands expose a small validated settings interface", () => {
 test("parseConfig fills omitted values and rejects invalid values", () => {
 	assert.deepEqual(parseConfig({ autoSubmit: true }), { ...DEFAULT_CONFIG, autoSubmit: true });
 	assert.throws(() => parseConfig({ thinking: "huge" }), /thinking/);
+	assert.equal(parseConfig({ split: "tab" }).split, "tab");
 	assert.throws(() => parseConfig({ split: "left" }), /split/);
 });
 
