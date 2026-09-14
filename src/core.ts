@@ -73,8 +73,10 @@ export type ParentContextMetadata = {
 export type HerdrLaunchOptions = {
 	paneName: string;
 	cwd: string;
-	/** Herdr pane ID of the parent; the side pane splits from it. Falls back to the focused pane. */
+	/** Herdr pane ID of the parent; split panes are created from it. Falls back to the focused pane. */
 	parentPaneId?: string;
+	/** Herdr workspace ID of the parent; tabs are created in it. Falls back to the active workspace. */
+	parentWorkspaceId?: string;
 	payloadPath: string;
 	model: string;
 	thinkingLevel: string;
@@ -148,7 +150,9 @@ export function isBtwPayload(value: unknown): value is BtwPayload {
 		(payload.config.thinking === null ||
 			THINKING_LEVELS.includes(payload.config.thinking as BtwThinkingLevel)) &&
 		TOOL_MODES.includes(payload.config.tools as BtwToolMode) &&
-		(payload.config.split === "right" || payload.config.split === "down")
+		(payload.config.split === "right" ||
+			payload.config.split === "down" ||
+			payload.config.split === "tab")
 	);
 }
 
@@ -207,32 +211,46 @@ export function buildNativeBridgeMessage(instructions: string, draftHint?: strin
 }
 
 /**
- * Step 1 of the launch: split a new pane off the parent (or focused) pane.
- * Herdr >= 0.7 removed pane creation from `agent start`, so /btw first
- * creates the pane (`pane split`) and then adopts pi into it (`agent start`).
+ * Step 1 of the launch: create a split pane or a tab with a root pane.
+ * Herdr >= 0.7 removed pane creation from `agent start`, so /btw creates the
+ * target first and then adopts pi into its pane with `agent start`.
  */
-export function buildPaneSplitArgs(options: HerdrLaunchOptions): string[] {
-	return [
-		"pane",
-		"split",
-		...(options.parentPaneId ? ["--pane", options.parentPaneId] : ["--current"]),
-		"--direction",
-		options.split,
+export function buildPaneCreateArgs(options: HerdrLaunchOptions): string[] {
+	const common = [
 		"--cwd",
 		options.cwd,
 		"--env",
 		`PI_HERDR_BTW_PAYLOAD=${options.payloadPath}`,
 		"--focus",
 	];
+	if (options.split === "tab") {
+		return [
+			"tab",
+			"create",
+			...(options.parentWorkspaceId ? ["--workspace", options.parentWorkspaceId] : []),
+			...common,
+		];
+	}
+	return [
+		"pane",
+		"split",
+		...(options.parentPaneId ? ["--pane", options.parentPaneId] : ["--current"]),
+		"--direction",
+		options.split,
+		...common,
+	];
 }
 
-/** Extract the new pane ID from `herdr pane split` JSON output. */
-export function parsePaneSplitPaneId(stdout: string): string | null {
+/** Extract the new pane ID from `herdr pane split` or `herdr tab create` JSON output. */
+export function parseCreatedPaneId(stdout: string): string | null {
 	try {
 		const parsed = JSON.parse(stdout) as {
-			result?: { pane?: { pane_id?: unknown } };
+			result?: {
+				pane?: { pane_id?: unknown };
+				root_pane?: { pane_id?: unknown };
+			};
 		};
-		const paneId = parsed?.result?.pane?.pane_id;
+		const paneId = parsed?.result?.pane?.pane_id ?? parsed?.result?.root_pane?.pane_id;
 		return typeof paneId === "string" && paneId.length > 0 ? paneId : null;
 	} catch {
 		return null;

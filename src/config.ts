@@ -6,7 +6,7 @@ export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhig
 export type BtwThinkingLevel = (typeof THINKING_LEVELS)[number];
 export const TOOL_MODES = ["inherit", "all", "read-only", "none"] as const;
 export type BtwToolMode = (typeof TOOL_MODES)[number];
-export type BtwSplit = "right" | "down";
+export type BtwSplit = "right" | "down" | "tab";
 
 export type BtwConfig = {
 	autoSubmit: boolean;
@@ -59,8 +59,8 @@ export function parseConfig(value: unknown): BtwConfig {
 		config.tools = value.tools as BtwToolMode;
 	}
 	if ("split" in value) {
-		if (value.split !== "right" && value.split !== "down") {
-			throw new Error("split must be right or down");
+		if (value.split !== "right" && value.split !== "down" && value.split !== "tab") {
+			throw new Error("split must be right, down, or tab");
 		}
 		config.split = value.split;
 	}
@@ -78,7 +78,7 @@ export function formatConfig(config: BtwConfig): string {
 }
 
 export const CONFIG_COMMAND_USAGE =
-	"/btw config [auto-submit on|off | model inherit|provider/model | thinking inherit|off|minimal|low|medium|high|xhigh|max | tools inherit|all|read-only|none | split right|down | reset]";
+	"/btw config [auto-submit on|off | model inherit|provider/model | thinking inherit|off|minimal|low|medium|high|xhigh|max | tools inherit|all|read-only|none | split right|down|tab | reset]";
 
 export type ConfigCommandResult = {
 	action: "show" | "save" | "reset";
@@ -116,7 +116,9 @@ export function applyConfigCommand(current: BtwConfig, input: string): ConfigCom
 			config.tools = value as BtwToolMode;
 			break;
 		case "split":
-			if (value !== "right" && value !== "down") throw new Error(CONFIG_COMMAND_USAGE);
+			if (value !== "right" && value !== "down" && value !== "tab") {
+				throw new Error(CONFIG_COMMAND_USAGE);
+			}
 			config.split = value;
 			break;
 		default:

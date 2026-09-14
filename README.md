@@ -1,6 +1,6 @@
 # pi-herdr-btw
 
-A [Pi](https://github.com/earendil-works/pi) extension inspired by [Claude Code's `/btw`](https://code.claude.com/docs/en/interactive-mode#side-questions-with-/btw). It opens a tool-enabled side conversation in a focused [Herdr](https://github.com/ogulcancelik/herdr) pane without changing the parent transcript.
+A [Pi](https://github.com/earendil-works/pi) extension inspired by [Claude Code's `/btw`](https://code.claude.com/docs/en/interactive-mode#side-questions-with-/btw). It opens a tool-enabled side conversation in a focused [Herdr](https://github.com/ogulcancelik/herdr) pane or tab without changing the parent transcript.
 
 Unlike Claude Code's one-shot, tool-free overlay, this side thread runs in a separate Pi process and supports editing the initial question, tools, and follow-ups, as well as merding the side thread back into the main one with a summary.
 
@@ -14,7 +14,7 @@ Unlike Claude Code's one-shot, tool-free overlay, this side thread runs in a sep
 
 ## Requirements
 
-- [Pi](https://pi.dev/) and [Herdr](https://herdr.dev) v0.7.4+ installed (launches use `herdr pane split` + `herdr agent start --kind pi --pane`).
+- [Pi](https://pi.dev/) and [Herdr](https://herdr.dev) v0.7.4+ installed (launches use `herdr pane split` or `herdr tab create`, then `herdr agent start --kind pi --pane`).
 - Pi running in a Herdr-managed pane
 
 ## Install
@@ -57,11 +57,11 @@ Run `/btw config` to show current defaults.
 /btw config model inherit|provider/model
 /btw config thinking inherit|off|minimal|low|medium|high|xhigh|max
 /btw config tools inherit|all|read-only|none
-/btw config split right|down
+/btw config split right|down|tab
 /btw config reset
 ```
 
-Settings are stored in Pi's agent directory (`~/.pi/agent/pi-herdr-btw.json` by default).
+Settings are stored in Pi's agent directory (`~/.pi/agent/pi-herdr-btw.json` by default). Use `split tab` to open side threads in new tabs instead of splitting the current pane.
 
 ## Prompt cache
 

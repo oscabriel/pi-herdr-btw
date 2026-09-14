@@ -22,8 +22,8 @@ import {
 	createPayload,
 	LAUNCH_DRAFT_ARG,
 	LAUNCH_DRAFT_COMMAND,
-	buildPaneSplitArgs,
-	parsePaneSplitPaneId,
+	buildPaneCreateArgs,
+	parseCreatedPaneId,
 	safeErrorText,
 	type BtwPayload,
 	type HerdrLaunchOptions,
@@ -523,6 +523,7 @@ export async function registerBtwExtension(
 					paneName: `btw-${sessionId.slice(0, 6)}-${Date.now().toString(36).slice(-4)}`,
 					cwd: ctx.cwd,
 					parentPaneId: process.env.HERDR_PANE_ID,
+					parentWorkspaceId: process.env.HERDR_WORKSPACE_ID,
 					payloadPath,
 					model: config.model ?? model,
 					thinkingLevel: config.thinking ?? thinkingLevel,
@@ -536,20 +537,20 @@ export async function registerBtwExtension(
 						config.autoSubmit && draftQuestion.trim() ? LAUNCH_DRAFT_COMMAND : undefined,
 				};
 
-				// Step 1: create the side pane (carries cwd + payload env var).
-				const splitResult = await pi.exec("herdr", buildPaneSplitArgs(launchOptions), {
+				// Step 1: create the side pane or tab (carries cwd + payload env var).
+				const createResult = await pi.exec("herdr", buildPaneCreateArgs(launchOptions), {
 					timeout: 10_000,
 				});
-				const splitOutcome = classifyLaunchResult(splitResult);
-				if (splitOutcome === "failed") {
+				const createOutcome = classifyLaunchResult(createResult);
+				if (createOutcome === "failed") {
 					await store.remove(payloadPath);
 					ctx.ui.notify(
-						`/btw failed: ${safeErrorText(splitResult.stdout, splitResult.stderr)}`,
+						`/btw failed: ${safeErrorText(createResult.stdout, createResult.stderr)}`,
 						"error",
 					);
 					return;
 				}
-				if (splitOutcome === "ambiguous") {
+				if (createOutcome === "ambiguous") {
 					ensurePolling();
 					ctx.ui.notify(
 						"/btw launch timed out or was killed after it may have reached Herdr. Context cleanup is deferred in case the child pane is still starting.",
@@ -558,11 +559,11 @@ export async function registerBtwExtension(
 					return;
 				}
 
-				const paneId = parsePaneSplitPaneId(splitResult.stdout);
+				const paneId = parseCreatedPaneId(createResult.stdout);
 				if (!paneId) {
 					await store.remove(payloadPath);
 					ctx.ui.notify(
-						"/btw failed: could not determine the new pane ID from `herdr pane split` output",
+						"/btw failed: could not determine the new pane ID from Herdr create output",
 						"error",
 					);
 					return;
